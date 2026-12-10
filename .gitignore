@@ -1,0 +1,38 @@
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Python virtual environments
+backend/venv/
+backend/.venv/
+venv/
+.venv/
+
+# Python cache
+__pycache__/
+*.py[cod]
+
+# Frontend dependencies
+node_modules/
+frontend/node_modules/
+
+# Build output
+dist/
+frontend/dist/
+
+# Jupyter checkpoints
+.ipynb_checkpoints/
+
+# AI models
+models/
+checkpoints/
+*.pt
+*.pth
+*.safetensors
+
+# IDE and OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
