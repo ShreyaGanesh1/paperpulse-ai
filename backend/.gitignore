@@ -1,0 +1,7 @@
+# Local backend virtual environments
+.venv/
+.venv312/
+
+# Python and pytest caches
+__pycache__/
+.pytest_cache/

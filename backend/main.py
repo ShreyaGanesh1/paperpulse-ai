@@ -3,6 +3,8 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.api.documents import router as documents_router
+
 app = FastAPI(
     title="PaperPulse AI API",
     description="Backend foundation for the PaperPulse AI document summarization app.",
@@ -17,6 +19,9 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# Keep document endpoints grouped in their API router.
+app.include_router(documents_router)
 
 
 @app.get("/")

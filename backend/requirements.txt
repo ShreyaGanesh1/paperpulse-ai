@@ -5,5 +5,9 @@ uvicorn[standard]
 # Multipart form support for future PDF upload endpoints
 python-multipart
 
-# PDF text extraction foundation for a future development phase
-PyMuPDF
+# Pure-Python PDF reader, avoiding native extensions blocked by local policy
+pypdf>=5,<7
+
+# Test client and test runner for the backend API
+httpx<0.28
+pytest
