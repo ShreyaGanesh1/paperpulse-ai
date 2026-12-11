@@ -1,0 +1,9 @@
+﻿# Core API server
+fastapi
+uvicorn[standard]
+
+# Multipart form support for future PDF upload endpoints
+python-multipart
+
+# PDF text extraction foundation for a future development phase
+PyMuPDF
