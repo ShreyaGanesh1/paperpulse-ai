@@ -1,12 +1,21 @@
 """Document upload and extraction endpoints."""
 
 from fastapi import APIRouter, File, HTTPException, UploadFile, status
+from pydantic import BaseModel, Field
 
 from app.services.pdf_service import PdfExtractionError, extract_pdf_text
-from app.services.chunk_store import get_chunks, process_document
+from app.services.chunk_store import document_exists, get_chunks, process_document
+from app.services.embedding_service import EmbeddingError
+from app.services.indexing_service import get_index_status, index_document, search_chunks
 
 router = APIRouter(prefix="/api/documents", tags=["documents"])
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
+
+
+class SearchRequest(BaseModel):
+    query: str
+    top_k: int = Field(default=5, ge=1, le=50)
+    document_id: str | None = None
 
 
 @router.post("/extract")
@@ -65,3 +74,41 @@ def retrieve_document_chunks(document_id: str) -> dict[str, object]:
     if chunks is None:
         raise HTTPException(status_code=404, detail="Document not found.")
     return {"document_id": document_id, "chunk_count": len(chunks), "chunks": chunks}
+
+
+@router.post("/{document_id}/index")
+def index_document_chunks(document_id: str) -> dict[str, object]:
+    """Generate and persist embeddings for a document's chunks."""
+    if not document_exists(document_id):
+        raise HTTPException(status_code=404, detail="Document not found.")
+    try:
+        result = index_document(document_id)
+    except (EmbeddingError, ValueError) as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    return result or {"document_id": document_id, "indexed_count": 0, "status": "no_chunks"}
+
+
+@router.get("/{document_id}/index")
+def document_index_status(document_id: str) -> dict[str, object]:
+    """Report whether chunks are currently present in vector storage."""
+    if not document_exists(document_id):
+        raise HTTPException(status_code=404, detail="Document not found.")
+    result = get_index_status(document_id)
+    if not get_chunks(document_id):
+        result["status"] = "no_chunks"
+    return result
+
+
+@router.post("/search")
+def semantic_search(request: SearchRequest) -> dict[str, object]:
+    """Search stored document chunks using cosine similarity."""
+    if not request.query.strip():
+        raise HTTPException(status_code=422, detail="Query cannot be empty.")
+    if request.document_id and not document_exists(request.document_id):
+        raise HTTPException(status_code=404, detail="Document not found.")
+    try:
+        results = search_chunks(request.query, request.top_k, request.document_id)
+    except (EmbeddingError, ValueError) as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    return {"query": request.query, "top_k": request.top_k, "document_id": request.document_id,
+            "result_count": len(results), "results": results}

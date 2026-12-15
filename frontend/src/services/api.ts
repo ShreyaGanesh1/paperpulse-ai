@@ -20,6 +20,22 @@ export type ExtractedDocument = {
   extracted_text: string
 }
 
+export type SearchResult = DocumentChunk & { score: number }
+
+export type SearchResponse = {
+  query: string
+  top_k: number
+  document_id: string | null
+  result_count: number
+  results: SearchResult[]
+}
+
+export type IndexStatus = {
+  document_id: string
+  indexed_count: number
+  status: 'indexed' | 'not_indexed' | 'no_chunks'
+}
+
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000'
 
 export async function uploadDocument(file: File): Promise<ExtractedDocument> {
@@ -38,6 +54,28 @@ export async function getDocumentChunks(documentId: string): Promise<DocumentChu
   if (!response.ok) throw new Error(response.status === 404 ? 'Document chunks were not found.' : 'Unable to load document chunks.')
   const payload = await response.json()
   return payload.chunks
+}
+
+export async function indexDocument(documentId: string): Promise<IndexStatus> {
+  const response = await fetch(`${API_BASE}/api/documents/${encodeURIComponent(documentId)}/index`, { method: 'POST' })
+  if (!response.ok) throw new Error((await response.json().catch(() => ({}))).detail ?? 'Unable to index this document.')
+  return response.json()
+}
+
+export async function getIndexStatus(documentId: string): Promise<IndexStatus> {
+  const response = await fetch(`${API_BASE}/api/documents/${encodeURIComponent(documentId)}/index`)
+  if (!response.ok) throw new Error((await response.json().catch(() => ({}))).detail ?? 'Unable to read indexing status.')
+  return response.json()
+}
+
+export async function searchDocuments(query: string, topK = 5, documentId?: string): Promise<SearchResponse> {
+  const response = await fetch(`${API_BASE}/api/documents/search`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ query, top_k: topK, ...(documentId ? { document_id: documentId } : {}) }),
+  })
+  if (!response.ok) throw new Error((await response.json().catch(() => ({}))).detail ?? 'Semantic search failed.')
+  return response.json()
 }
 
 export type SummaryRequest = {

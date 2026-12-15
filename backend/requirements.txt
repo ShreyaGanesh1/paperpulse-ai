@@ -8,6 +8,11 @@ python-multipart
 # Pure-Python PDF reader, avoiding native extensions blocked by local policy
 pypdf>=5,<7
 
+# Direct CPU embedding inference with ONNX Runtime (no PyTorch required)
+onnxruntime>=1.17
+tokenizers>=0.20
+huggingface-hub>=0.20
+
 # Test client and test runner for the backend API
 httpx<0.28
 pytest

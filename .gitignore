@@ -31,6 +31,9 @@ checkpoints/
 *.pth
 *.safetensors
 
+# Local persisted vector index
+backend/data/
+
 # IDE and OS files
 .vscode/
 .idea/
