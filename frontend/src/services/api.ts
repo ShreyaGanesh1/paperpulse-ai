@@ -20,6 +20,15 @@ export type ExtractedDocument = {
   extracted_text: string
 }
 
+export type LibraryDocument = {
+  document_id: string
+  source_filename: string
+  chunk_count: number
+  total_pages: number
+  index_status: 'indexed' | 'not_indexed' | 'no_chunks'
+  indexed_count: number
+}
+
 export type SearchResult = DocumentChunk & { score: number }
 
 export type SearchResponse = {
@@ -65,6 +74,19 @@ export async function uploadDocument(file: File): Promise<ExtractedDocument> {
     const payload = await response.json().catch(() => ({}))
     throw new Error(payload.detail ?? 'Unable to process this PDF.')
   }
+  return response.json()
+}
+
+export async function listDocuments(): Promise<LibraryDocument[]> {
+  const response = await fetch(`${API_BASE}/api/documents`)
+  if (!response.ok) throw new Error((await response.json().catch(() => ({}))).detail ?? 'Unable to load the document library.')
+  const payload = await response.json()
+  return payload.documents
+}
+
+export async function getDocument(documentId: string): Promise<LibraryDocument> {
+  const response = await fetch(`${API_BASE}/api/documents/${encodeURIComponent(documentId)}`)
+  if (!response.ok) throw new Error(response.status === 404 ? 'This document is no longer available. Upload it again to continue.' : 'Unable to load this document.')
   return response.json()
 }
 

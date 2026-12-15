@@ -4,7 +4,7 @@ from fastapi import APIRouter, File, HTTPException, UploadFile, status
 from pydantic import BaseModel, Field
 
 from app.services.pdf_service import PdfExtractionError, extract_pdf_text
-from app.services.chunk_store import document_exists, get_chunks, process_document
+from app.services.chunk_store import document_exists, get_chunks, get_document, list_documents, process_document
 from app.services.embedding_service import EmbeddingError
 from app.services.indexing_service import get_index_status, index_document, search_chunks
 
@@ -16,6 +16,38 @@ class SearchRequest(BaseModel):
     query: str
     top_k: int = Field(default=5, ge=1, le=50)
     document_id: str | None = None
+
+
+@router.get("")
+def retrieve_documents() -> dict[str, object]:
+    """List documents available in this backend process, including index state."""
+    documents = []
+    for document in list_documents():
+        indexing = get_index_status(str(document["document_id"]))
+        documents.append({
+            **document,
+            "index_status": indexing["status"] if indexing["indexed_count"] else (
+                "no_chunks" if document["chunk_count"] == 0 else "not_indexed"
+            ),
+            "indexed_count": indexing["indexed_count"],
+        })
+    return {"documents": documents, "document_count": len(documents)}
+
+
+@router.get("/{document_id}")
+def retrieve_document(document_id: str) -> dict[str, object]:
+    """Return metadata and current indexing status for one document."""
+    document = get_document(document_id)
+    if document is None:
+        raise HTTPException(status_code=404, detail="Document not found.")
+    indexing = get_index_status(document_id)
+    return {
+        **document,
+        "index_status": indexing["status"] if indexing["indexed_count"] else (
+            "no_chunks" if document["chunk_count"] == 0 else "not_indexed"
+        ),
+        "indexed_count": indexing["indexed_count"],
+    }
 
 
 @router.post("/extract")

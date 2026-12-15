@@ -1,17 +1,16 @@
 # PaperPulse AI
 
-### Transformer-Based Intelligent Document Summarization
+### PDF research workspace with grounded AI answers
 
-PaperPulse AI is an AI-powered document summarization application that transforms lengthy documents into concise, meaningful summaries and key insights using Natural Language Processing and Transformer-based models.
+PaperPulse AI is a React and FastAPI application for uploading research PDFs, inspecting extracted chunks, searching indexed text, and asking questions with citations to the source passages.
 
 ## Features
 
 - PDF document upload and text extraction
-- AI-powered document summarization
-- Adjustable summary length
-- Key insights extraction
-- Simplification of complex text
-- Summary export and download
+- Document library with processing and indexing status
+- PDF text extraction, cleaning, section detection, and overlapping chunks
+- Semantic search over persistent local vectors
+- Retrieval-augmented AI answers with source chunks and page references
 
 ## Tech Stack
 
@@ -20,19 +19,18 @@ PaperPulse AI is an AI-powered document summarization application that transform
 - Tailwind CSS
 - Python
 - FastAPI
-- Hugging Face Transformers
-- PyTorch
-- NLTK
-- PyMuPDF
+- ONNX Runtime and Tokenizers for local embeddings
+- SQLite vector storage
+- OpenAI-compatible Chat Completions API for answer generation
 
 ## Project Structure
 
 - frontend/ - Web application and user interface
 - backend/ - API, document processing and AI summarization
 
-## Project Status
+## Architecture and completed features (Days 1–8)
 
-PDF uploads run through extraction, cleanup, section detection and overlap-aware chunking. Day 6 adds optional embedding indexing and semantic vector search.
+The React/TypeScript frontend calls the FastAPI backend through typed helpers in `frontend/src/services/api.ts`. The backend extracts PDFs with pypdf, cleans and chunks text, embeds chunks locally, stores vectors in SQLite, and uses cosine search to retrieve context for the RAG assistant. The browser contains no LLM credentials.
 
 ## Text processing and chunks (Day 5)
 
@@ -63,7 +61,7 @@ Index a document explicitly after upload. Keeping indexing separate means an una
 - `GET /api/documents/{document_id}/index` — return `indexed_count` and status (`indexed`, `not_indexed`, or `no_chunks`).
 - `POST /api/documents/search` — JSON body `{ "query": "neural attention", "top_k": 5, "document_id": "optional-id" }`; returns ranked chunk metadata and cosine scores. `top_k` is limited to 1–50.
 
-The React API module provides typed helpers for indexing, status, and semantic search. The current preview UI remains mock-driven; no search results panel is rendered yet.
+The frontend displays the real document library, chunk details, indexing state, and semantic search/assistant results.
 
 Install backend dependencies with `pip install -r backend/requirements.txt` (or activate `backend/.venv312` first). Model weights require network access on first use and are cached by Hugging Face outside the repository. Run all backend tests with `python -m pytest backend/tests`; run frontend checks from `frontend/` with `npm run lint` and `npm run build`.
 
@@ -75,9 +73,34 @@ The default provider is the OpenAI-compatible Chat Completions API using `gpt-5.
 
 `POST /api/assistant/ask` accepts `{ "question": "What were the study results?", "top_k": 5, "document_id": "optional-id" }`. Omit `document_id` to search across all indexed documents. The endpoint returns `answer`, `sources`, `retrieved_count`, and `status`. Empty or low-relevance retrieval returns a grounded insufficient-information message without calling the LLM. Missing credentials, rate limits, provider failures, and timeouts return clear API errors. A filtered document must exist and be indexed; cross-document questions require at least one persisted indexed chunk.
 
-The React assistant is available from the floating “Ask your documents” panel. It can search all indexed documents or accept a document ID, shows loading and error states, and displays cited passages with page and section metadata. Index a PDF with `POST /api/documents/{document_id}/index` before asking it questions.
+The React assistant is available in the workspace’s AI assistant tab. It can search all indexed documents or use one selected document, shows conversation messages and loading/error states, and displays cited passages with page and section metadata. The library indexes readable uploads automatically; use its Index button to retry a failed indexing request.
 
 The backend tests mock provider calls and do not require a paid LLM request. Configure a valid key in `backend/.env` to use real answers; the model may incur API charges and needs network access. Model output is probabilistic, so citations are limited to retrieved sources and should still be checked against the displayed passages.
+
+## Run PaperPulse locally (Day 8)
+
+1. Copy `backend/.env.example` to `backend/.env`. Set `OPENAI_API_KEY` to enable live AI answers. `OPENAI_MODEL`, `OPENAI_BASE_URL`, `LLM_TIMEOUT_SECONDS`, and `FRONTEND_ORIGINS` are configurable there. Keep this local `.env` file private; it is ignored by Git.
+2. In a terminal, install backend packages and start FastAPI:
+
+   ```powershell
+   cd backend
+   pip install -r requirements.txt
+   uvicorn main:app --reload
+   ```
+
+3. In a second terminal, optionally copy `frontend/.env.example` to `frontend/.env` and set `VITE_API_BASE_URL` if the backend is not at `http://localhost:8000`. Install and start the frontend:
+
+   ```powershell
+   cd frontend
+   npm install
+   npm run dev
+   ```
+
+4. Upload a PDF in the Document library. The backend extracts and chunks its text; the frontend then indexes the chunks. Open the AI assistant, choose the document or all indexed documents, and ask a question. Sources in each answer can be expanded to inspect the exact passage.
+
+The library uses `GET /api/documents` to list documents and their index state, `GET /api/documents/{document_id}` for selected document details, and the existing chunks, index, and assistant routes for inspection and Q&A. Upload remains `POST /api/documents/extract` with a multipart `file` field.
+
+The document library metadata and extracted chunks are in process memory (up to 100 documents) and disappear when the backend restarts. The SQLite vectors persist, but a document must be uploaded again before the current APIs can list it or use a document-specific filter. The browser has no automated test runner configured; backend API integration tests cover upload through mocked indexing and assistant response. Backend checks: `python -m pytest backend/tests` from the repository root. Frontend checks: `npm run lint` and `npm run build` from `frontend/` (the build includes TypeScript checks).
 
 ## Author
 

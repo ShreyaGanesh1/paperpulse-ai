@@ -37,7 +37,12 @@ def process_document(filename: str, pages: list[tuple[int, str]]) -> tuple[str, 
                 "character_count": len(content),
                 "source_filename": filename,
             })
-    _documents[document_id] = {"document_id": document_id, "source_filename": filename, "chunk_count": len(result)}
+    _documents[document_id] = {
+        "document_id": document_id,
+        "source_filename": filename,
+        "chunk_count": len(result),
+        "total_pages": len(pages),
+    }
     _chunks[document_id] = result
     if len(_documents) > MAX_DOCUMENTS:
         oldest = next(iter(_documents))
@@ -53,3 +58,14 @@ def get_chunks(document_id: str) -> list[dict[str, object]] | None:
 
 def document_exists(document_id: str) -> bool:
     return document_id in _documents
+
+
+def get_document(document_id: str) -> dict[str, object] | None:
+    """Return the in-memory metadata for one uploaded document."""
+    document = _documents.get(document_id)
+    return dict(document) if document is not None else None
+
+
+def list_documents() -> list[dict[str, object]]:
+    """Return recent documents first for the document library."""
+    return [dict(document) for document in reversed(list(_documents.values()))]
