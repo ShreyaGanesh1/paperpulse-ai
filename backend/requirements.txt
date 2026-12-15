@@ -1,6 +1,7 @@
 ﻿# Core API server
 fastapi
 uvicorn[standard]
+python-dotenv
 
 # Multipart form support for future PDF upload endpoints
 python-multipart

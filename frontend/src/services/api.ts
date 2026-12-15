@@ -36,6 +36,25 @@ export type IndexStatus = {
   status: 'indexed' | 'not_indexed' | 'no_chunks'
 }
 
+export type AssistantSource = {
+  citation: string
+  document_id: string | null
+  filename: string | null
+  chunk_id: string | null
+  chunk_index: number | null
+  section_title: string | null
+  page_number: number | null
+  relevance_score: number | null
+  text: string
+}
+
+export type AssistantResponse = {
+  answer: string
+  sources: AssistantSource[]
+  retrieved_count: number
+  status: 'answered' | 'insufficient_information'
+}
+
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000'
 
 export async function uploadDocument(file: File): Promise<ExtractedDocument> {
@@ -75,6 +94,16 @@ export async function searchDocuments(query: string, topK = 5, documentId?: stri
     body: JSON.stringify({ query, top_k: topK, ...(documentId ? { document_id: documentId } : {}) }),
   })
   if (!response.ok) throw new Error((await response.json().catch(() => ({}))).detail ?? 'Semantic search failed.')
+  return response.json()
+}
+
+export async function askAssistant(question: string, topK = 5, documentId?: string): Promise<AssistantResponse> {
+  const response = await fetch(`${API_BASE}/api/assistant/ask`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ question, top_k: topK, ...(documentId ? { document_id: documentId } : {}) }),
+  })
+  if (!response.ok) throw new Error((await response.json().catch(() => ({}))).detail ?? 'The assistant could not answer this question.')
   return response.json()
 }
 

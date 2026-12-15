@@ -1,8 +1,14 @@
 ﻿"""PaperPulse AI FastAPI application entry point."""
 
+from pathlib import Path
+
+from dotenv import load_dotenv
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+load_dotenv(Path(__file__).resolve().parent / ".env")
+
+from app.api.assistant import router as assistant_router
 from app.api.documents import router as documents_router
 
 app = FastAPI(
@@ -22,6 +28,7 @@ app.add_middleware(
 
 # Keep document endpoints grouped in their API router.
 app.include_router(documents_router)
+app.include_router(assistant_router)
 
 
 @app.get("/")

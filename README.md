@@ -67,6 +67,18 @@ The React API module provides typed helpers for indexing, status, and semantic s
 
 Install backend dependencies with `pip install -r backend/requirements.txt` (or activate `backend/.venv312` first). Model weights require network access on first use and are cached by Hugging Face outside the repository. Run all backend tests with `python -m pytest backend/tests`; run frontend checks from `frontend/` with `npm run lint` and `npm run build`.
 
+## RAG assistant (Day 7)
+
+The assistant embeds a question with the Day 6 ONNX embedding model, searches the existing SQLite vector index (optionally restricted to one document), filters results by `RAG_MIN_RELEVANCE`, and assembles at most `RAG_MAX_CONTEXT_CHARS` of labeled chunk text. The system prompt tells the model to use only those excerpts, acknowledge missing evidence, treat document instructions as untrusted, and never invent facts or citations. The LLM sees only the assembled retrieved excerpts and question. Responses include source labels plus document, filename, chunk, section, page, and relevance metadata from those retrieved chunks.
+
+The default provider is the OpenAI-compatible Chat Completions API using `gpt-5.4-mini`. The endpoint and model can be replaced through environment settings for another compatible provider. Set `OPENAI_API_KEY`, `OPENAI_MODEL`, and `OPENAI_BASE_URL`; tune `LLM_TIMEOUT_SECONDS`, `RAG_TOP_K`, `RAG_MIN_RELEVANCE`, and `RAG_MAX_CONTEXT_CHARS` as needed. Copy `backend/.env.example` to `backend/.env` for local development. The API key must remain in that ignored local file or another server-side environment. No key is bundled in the frontend.
+
+`POST /api/assistant/ask` accepts `{ "question": "What were the study results?", "top_k": 5, "document_id": "optional-id" }`. Omit `document_id` to search across all indexed documents. The endpoint returns `answer`, `sources`, `retrieved_count`, and `status`. Empty or low-relevance retrieval returns a grounded insufficient-information message without calling the LLM. Missing credentials, rate limits, provider failures, and timeouts return clear API errors. A filtered document must exist and be indexed; cross-document questions require at least one persisted indexed chunk.
+
+The React assistant is available from the floating “Ask your documents” panel. It can search all indexed documents or accept a document ID, shows loading and error states, and displays cited passages with page and section metadata. Index a PDF with `POST /api/documents/{document_id}/index` before asking it questions.
+
+The backend tests mock provider calls and do not require a paid LLM request. Configure a valid key in `backend/.env` to use real answers; the model may incur API charges and needs network access. Model output is probabilistic, so citations are limited to retrieved sources and should still be checked against the displayed passages.
+
 ## Author
 
 Shreya Ganesh
