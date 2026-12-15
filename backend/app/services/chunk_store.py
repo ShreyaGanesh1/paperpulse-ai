@@ -15,6 +15,7 @@ from app.services.text_processing import (
 MAX_DOCUMENTS = 100
 _documents: dict[str, dict[str, object]] = {}
 _chunks: dict[str, list[dict[str, object]]] = {}
+_document_texts: dict[str, str] = {}
 
 
 def process_document(filename: str, pages: list[tuple[int, str]]) -> tuple[str, list[dict[str, object]]]:
@@ -42,12 +43,17 @@ def process_document(filename: str, pages: list[tuple[int, str]]) -> tuple[str, 
         "source_filename": filename,
         "chunk_count": len(result),
         "total_pages": len(pages),
+        "summary_status": "not_generated",
+        "summary_mode": None,
+        "summary_points": [],
     }
     _chunks[document_id] = result
+    _document_texts[document_id] = extracted
     if len(_documents) > MAX_DOCUMENTS:
         oldest = next(iter(_documents))
         _documents.pop(oldest, None)
         _chunks.pop(oldest, None)
+        _document_texts.pop(oldest, None)
     return document_id, result
 
 
@@ -69,3 +75,17 @@ def get_document(document_id: str) -> dict[str, object] | None:
 def list_documents() -> list[dict[str, object]]:
     """Return recent documents first for the document library."""
     return [dict(document) for document in reversed(list(_documents.values()))]
+
+
+def get_document_text(document_id: str) -> str | None:
+    """Return cleaned full-document text for summarization."""
+    return _document_texts.get(document_id)
+
+
+def save_document_summary(document_id: str, points: list[str], mode: str) -> None:
+    """Store summary metadata in the current in-memory document record."""
+    document = _documents.get(document_id)
+    if document is not None:
+        document["summary_points"] = points[:10]
+        document["summary_mode"] = mode
+        document["summary_status"] = "ready" if points else "no_text"

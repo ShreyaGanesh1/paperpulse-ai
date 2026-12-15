@@ -2,15 +2,15 @@
 
 ### PDF research workspace with grounded AI answers
 
-PaperPulse AI is a React and FastAPI application for uploading research PDFs, inspecting extracted chunks, searching indexed text, and asking questions with citations to the source passages.
+PaperPulse AI is a React and FastAPI application for uploading PDFs and receiving a concise summary of their main ideas.
 
 ## Features
 
 - PDF document upload and text extraction
-- Document library with processing and indexing status
+- Document library with summary status
 - PDF text extraction, cleaning, section detection, and overlapping chunks
-- Semantic search over persistent local vectors
-- Retrieval-augmented AI answers with source chunks and page references
+- Up to 10 concise takeaways per uploaded PDF
+- Optional semantic search and RAG API for further development
 
 ## Tech Stack
 
@@ -30,7 +30,7 @@ PaperPulse AI is a React and FastAPI application for uploading research PDFs, in
 
 ## Architecture and completed features (Days 1–8)
 
-The React/TypeScript frontend calls the FastAPI backend through typed helpers in `frontend/src/services/api.ts`. The backend extracts PDFs with pypdf, cleans and chunks text, embeds chunks locally, stores vectors in SQLite, and uses cosine search to retrieve context for the RAG assistant. The browser contains no LLM credentials.
+The React/TypeScript frontend calls the FastAPI backend through typed helpers in `frontend/src/services/api.ts`. The backend extracts PDFs with pypdf and summarizes the full cleaned document text. Internal chunks and SQLite vectors remain available for optional semantic search; they are not presented as the upload result. The browser contains no LLM credentials.
 
 ## Text processing and chunks (Day 5)
 
@@ -61,7 +61,7 @@ Index a document explicitly after upload. Keeping indexing separate means an una
 - `GET /api/documents/{document_id}/index` — return `indexed_count` and status (`indexed`, `not_indexed`, or `no_chunks`).
 - `POST /api/documents/search` — JSON body `{ "query": "neural attention", "top_k": 5, "document_id": "optional-id" }`; returns ranked chunk metadata and cosine scores. `top_k` is limited to 1–50.
 
-The frontend displays the real document library, chunk details, indexing state, and semantic search/assistant results.
+The frontend displays the real document library and no more than ten key points for a selected PDF. It does not display chunk text.
 
 Install backend dependencies with `pip install -r backend/requirements.txt` (or activate `backend/.venv312` first). Model weights require network access on first use and are cached by Hugging Face outside the repository. Run all backend tests with `python -m pytest backend/tests`; run frontend checks from `frontend/` with `npm run lint` and `npm run build`.
 
@@ -73,7 +73,7 @@ The default provider is the OpenAI-compatible Chat Completions API using `gpt-5.
 
 `POST /api/assistant/ask` accepts `{ "question": "What were the study results?", "top_k": 5, "document_id": "optional-id" }`. Omit `document_id` to search across all indexed documents. The endpoint returns `answer`, `sources`, `retrieved_count`, and `status`. Empty or low-relevance retrieval returns a grounded insufficient-information message without calling the LLM. Missing credentials, rate limits, provider failures, and timeouts return clear API errors. A filtered document must exist and be indexed; cross-document questions require at least one persisted indexed chunk.
 
-The React assistant is available in the workspace’s AI assistant tab. It can search all indexed documents or use one selected document, shows conversation messages and loading/error states, and displays cited passages with page and section metadata. The library indexes readable uploads automatically; use its Index button to retry a failed indexing request.
+The current frontend is focused on concise document summaries. The RAG question-answering endpoint remains available to API clients but is separate from upload and summarization. Semantic indexing is not required to summarize PDFs.
 
 The backend tests mock provider calls and do not require a paid LLM request. Configure a valid key in `backend/.env` to use real answers; the model may incur API charges and needs network access. Model output is probabilistic, so citations are limited to retrieved sources and should still be checked against the displayed passages.
 
@@ -96,11 +96,11 @@ The backend tests mock provider calls and do not require a paid LLM request. Con
    npm run dev
    ```
 
-4. Upload a PDF in the Document library. The backend extracts and chunks its text; the frontend then indexes the chunks. Open the AI assistant, choose the document or all indexed documents, and ask a question. Sources in each answer can be expanded to inspect the exact passage.
+4. Upload a PDF in the Document library. PaperPulse extracts the text and displays up to ten main points. It does not display the internal chunks.
 
-The library uses `GET /api/documents` to list documents and their index state, `GET /api/documents/{document_id}` for selected document details, and the existing chunks, index, and assistant routes for inspection and Q&A. Upload remains `POST /api/documents/extract` with a multipart `file` field.
+The library uses `GET /api/documents` to list documents, `GET /api/documents/{document_id}` for selected document details, and `POST /api/documents/{document_id}/summary` to create up to ten points. Upload remains `POST /api/documents/extract` with a multipart `file` field. Explicit vector indexing and chunk retrieval remain available to API clients, but the frontend does not use them for summaries.
 
-The document library metadata and extracted chunks are in process memory (up to 100 documents) and disappear when the backend restarts. The SQLite vectors persist, but a document must be uploaded again before the current APIs can list it or use a document-specific filter. The browser has no automated test runner configured; backend API integration tests cover upload through mocked indexing and assistant response. Backend checks: `python -m pytest backend/tests` from the repository root. Frontend checks: `npm run lint` and `npm run build` from `frontend/` (the build includes TypeScript checks).
+The document library metadata, extracted text, and summaries are in process memory (up to 100 documents) and disappear when the backend restarts. SQLite vectors persist separately. If no LLM key is configured or the provider fails, PaperPulse clearly labels a local extractive summary; a configured LLM produces a more compressed summary. The browser has no automated test runner configured; backend integration tests cover upload through summary generation and the existing search/RAG pipeline. Backend checks: `python -m pytest backend/tests` from the repository root. Frontend checks: `npm run lint` and `npm run build` from `frontend/` (the build includes TypeScript checks).
 
 ## Author
 

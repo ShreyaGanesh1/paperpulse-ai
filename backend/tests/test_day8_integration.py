@@ -75,6 +75,30 @@ def test_document_library_upload_index_and_assistant_pipeline(tmp_path, monkeypa
     assert payload["sources"][0]["chunk_id"] == chunks[0]["chunk_id"]
 
 
+def test_upload_to_ten_point_summary_needs_no_embedding_model(monkeypatch) -> None:
+    from app.services.llm_service import LLMError
+
+    def no_llm(*args):
+        raise LLMError("no API key configured", 503)
+
+    monkeypatch.setattr("app.services.summarizer_service.generate_answer", no_llm)
+    upload = client.post(
+        "/api/documents/extract",
+        files={"file": ("project.pdf", make_pdf(["The project evaluated a new method. Results showed reliable performance improvement across the test cases."]), "application/pdf")},
+    )
+    document_id = upload.json()["document_id"]
+    response = client.post(f"/api/documents/{document_id}/summary", json={"max_points": 10})
+    assert response.status_code == 200
+    result = response.json()
+    assert result["mode"] == "extractive"
+    assert 1 <= result["point_count"] <= 10
+    assert all("chunk" not in point.lower() for point in result["points"])
+    listed = client.get("/api/documents").json()["documents"]
+    saved = next(document for document in listed if document["document_id"] == document_id)
+    assert saved["summary_status"] == "ready"
+    assert len(saved["summary_points"]) <= 10
+
+
 def test_document_detail_and_chunk_routes_report_missing_ids() -> None:
     assert client.get("/api/documents/not-a-document").status_code == 404
     assert client.get("/api/documents/not-a-document/chunks").status_code == 404

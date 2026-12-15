@@ -4,9 +4,18 @@ from fastapi import APIRouter, File, HTTPException, UploadFile, status
 from pydantic import BaseModel, Field
 
 from app.services.pdf_service import PdfExtractionError, extract_pdf_text
-from app.services.chunk_store import document_exists, get_chunks, get_document, list_documents, process_document
+from app.services.chunk_store import (
+    document_exists,
+    get_chunks,
+    get_document,
+    get_document_text,
+    list_documents,
+    process_document,
+    save_document_summary,
+)
 from app.services.embedding_service import EmbeddingError
 from app.services.indexing_service import get_index_status, index_document, search_chunks
+from app.services.summarizer_service import summarize_document
 
 router = APIRouter(prefix="/api/documents", tags=["documents"])
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
@@ -16,6 +25,10 @@ class SearchRequest(BaseModel):
     query: str
     top_k: int = Field(default=5, ge=1, le=50)
     document_id: str | None = None
+
+
+class SummaryRequest(BaseModel):
+    max_points: int = Field(default=10, ge=1, le=10)
 
 
 @router.get("")
@@ -47,6 +60,33 @@ def retrieve_document(document_id: str) -> dict[str, object]:
             "no_chunks" if document["chunk_count"] == 0 else "not_indexed"
         ),
         "indexed_count": indexing["indexed_count"],
+    }
+
+
+@router.post("/{document_id}/summary")
+def summarize_uploaded_document(
+    document_id: str,
+    request: SummaryRequest = SummaryRequest(),
+) -> dict[str, object]:
+    """Create up to ten main takeaways from the uploaded PDF's full extracted text."""
+    document = get_document(document_id)
+    if document is None:
+        raise HTTPException(status_code=404, detail="Document not found. Upload the PDF again to summarize it.")
+    text = get_document_text(document_id) or ""
+    try:
+        result = summarize_document(text, request.max_points)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    points = list(result["points"])
+    save_document_summary(document_id, points, str(result["mode"]))
+    return {
+        "document_id": document_id,
+        "filename": document["source_filename"],
+        "points": points[:10],
+        "point_count": min(len(points), 10),
+        "mode": result["mode"],
+        "notice": result["notice"],
+        "status": "success" if points else "no_text",
     }
 
 
